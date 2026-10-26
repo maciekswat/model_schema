@@ -1,0 +1,153 @@
+# MISM prototype: one cell type with growth, division, and stochastic death.
+# This is an illustrative authoring format, not a finalized schema.
+
+model:
+  id: single-cell-lifecycle
+  name: Single-cell lifecycle
+  version: 0.1.0
+  status: conceptual-prototype
+  description: >
+    A minimal population of endothelial cells in a physical domain.
+    Cells grow, divide after reaching a volume threshold, or die
+    according to a stochastic hazard.
+
+actors:
+  endothelial_cell:
+    kind: cell
+    type: endothelial
+    description: >
+      An endothelial cell used to demonstrate the first lifecycle
+      behaviors of the universal biological model specification.
+
+    morphology:
+      shape: spherical
+      diameter:
+        value: 10
+        unit: um
+
+    states:
+      lifecycle:
+        type: enum
+        values:
+          - alive
+          - dead
+        initial: alive
+
+      volume:
+        type: quantity
+        unit: um^3
+        initial:
+          value: 523.6
+          unit: um^3
+
+    behaviors:
+      - id: cell_growth
+        use: growth.linear
+        target: volume
+        rate:
+          value: 10
+          unit: um^3 / hour
+
+      - id: stochastic_death
+        use: death.stochastic
+        when: lifecycle == "alive"
+        hazard:
+          value: 0.01
+          unit: 1 / hour
+
+      - id: threshold_division
+        use: division.threshold
+        when: lifecycle == "alive" and volume >= division_volume
+        parameters:
+          division_volume:
+            ref: parameters.division_volume
+          partition_rule: equal_with_variation
+          partition_variation:
+            value: 0.05
+            unit: dimensionless
+          placement_rule: nearby_nonoverlapping
+
+parameters:
+  division_volume:
+    value: 1047.2
+    unit: um^3
+    description: Approximately twice the initial spherical cell volume.
+    provenance:
+      source: illustrative-assumption
+
+geometry:
+  domain:
+    shape: cuboid
+    dimensions:
+      x:
+        value: 100
+        unit: um
+      y:
+        value: 100
+        unit: um
+      z:
+        value: 10
+        unit: um
+    boundary_conditions:
+      x: periodic
+      y: periodic
+      z: closed
+
+  actor_geometry:
+    representation: continuous_position
+    collision_policy: prevent_overlap
+
+initial_conditions:
+  actors:
+    - actor: endothelial_cell
+      count: 10
+      placement:
+        strategy: uniform_random
+        non_overlapping: true
+      state:
+        lifecycle: alive
+        volume:
+          value: 523.6
+          unit: um^3
+
+experiments:
+  - id: baseline_lifecycle
+    description: Observe growth, division, and death over two days.
+    duration:
+      value: 48
+      unit: hour
+    integration:
+      time_step:
+        value: 1
+        unit: minute
+      random_seed: 20261026
+    observables:
+      - id: living_cell_count
+        quantity: count(actors where lifecycle == "alive")
+        sample_every:
+          value: 10
+          unit: minute
+
+      - id: dead_cell_count
+        quantity: count(actors where lifecycle == "dead")
+        sample_every:
+          value: 10
+          unit: minute
+
+      - id: mean_living_cell_volume
+        quantity: mean(volume where lifecycle == "alive")
+        sample_every:
+          value: 10
+          unit: minute
+
+      - id: division_events
+        quantity: event_count(threshold_division)
+        sample_every:
+          value: 10
+          unit: minute
+
+      - id: death_events
+        quantity: event_count(stochastic_death)
+        sample_every:
+          value: 10
+          unit: minute
