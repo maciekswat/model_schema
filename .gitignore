@@ -1,0 +1,13 @@
+# Local IDE metadata
+.idea/
+
+# Python-generated artifacts
+__pycache__/
+*.py[cod]
+
+# Local simulation output
+*.log
+*.dat
+*.csv
+*.png
+*.sqlite-journal
