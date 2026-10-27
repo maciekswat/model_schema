@@ -25,7 +25,13 @@ model:
 
 The `model` section identifies the model and records its maturity. The `status` field is important because a biological description may be meaningful before it is mathematically complete or executable.
 
-## 2. Actors
+## 2. Imports and runtime
+
+The `imports` section pins the reusable behavior contracts used by this model. The version is part of the model's reproducibility information.
+
+The `runtime` section contains execution settings that are needed even when no experiment definition is present. The timestep and random seed are not biological mechanisms, but they affect numerical and stochastic realization.
+
+## 3. Actors
 
 ```yaml
 actors:
@@ -42,7 +48,9 @@ actors:
 
 This entry describes a type of actor, not one individual cell. Individual cells are instantiated under `initial_conditions`.
 
-## 3. Morphology and physical units
+The `capabilities` list declares the actor features required by the imported behavior contracts. These capabilities support compatibility checking and library discovery.
+
+## 4. Morphology and physical units
 
 ```yaml
 morphology:
@@ -56,7 +64,7 @@ The cell has a physical diameter rather than an engine-specific number of pixels
 
 The values in this example are illustrative assumptions, not calibrated endothelial-cell data.
 
-## 4. States
+## 5. States
 
 The actor has two kinds of state:
 
@@ -65,31 +73,38 @@ states:
   lifecycle:
     type: enum
     values: [alive, dead]
-    initial: alive
 
   volume:
     type: quantity
     unit: um^3
+
+  preferred_volume:
+    type: quantity
+    unit: um^3
 ```
 
-`lifecycle` is a discrete state. `volume` is a continuous physical quantity. Keeping these separate is important: a cell type describes identity, while state describes a changing condition of an actor.
+`lifecycle` is a discrete state. `volume` is the actual geometric quantity, while `preferred_volume` is a mechanical target that a cellular-Potts backend can map to its target-volume constraint. Keeping these separate is important: a cell type describes identity, while state describes a changing condition of an actor.
+
+State declarations define the type, units, and allowed values. They do not instantiate a particular cell or assign its initial value. Initial values belong under `initial_conditions`.
 
 The current prototype uses a simple `alive`/`dead` state. A later model could add `quiescent`, `senescent`, or other phenotypes without creating unrelated cell types.
 
-## 5. Behaviors
+## 6. Behaviors
 
 Behaviors are attached to the actor but remain separately identifiable and reusable:
 
 ```yaml
 behaviors:
-  - use: growth.linear
+  - use: quantity.linear_change
   - use: death.stochastic
   - use: division.threshold
 ```
 
-### Growth
+The dotted names are qualified library identifiers, not parameters or Python class members. For example, `quantity.linear_change` means the `linear_change` behavior contract in the `quantity` namespace. The draft contracts are documented under `library/behaviors/`.
 
-The growth behavior increases volume according to:
+### Linear quantity change
+
+The model uses the generic `quantity.linear_change` behavior to increase `preferred_volume` according to:
 
 ```text
 dV/dt = growth_rate
@@ -97,9 +112,15 @@ dV/dt = growth_rate
 
 The rate has physical units of volume per time.
 
+The same behavior handles dead-cell shrinkage with a negative rate and a lower bound. `growth.linear` remains available as a semantic alias for positive-rate use of this generic behavior.
+
+The growth behavior explicitly activates only while `lifecycle == "alive"`. This is intentional: behavior activation should not be inferred from another behavior's presence or from opposing rates. Explicit activation prevents overlapping behaviors from silently writing to the same state or quantity.
+
 ### Stochastic death
 
-The death behavior uses a continuous hazard rate. For a time interval `dt`, the transition probability is:
+The death behavior is a reusable stochastic state-transition contract. This example configures it to transition `lifecycle: alive` to `lifecycle: dead`, but those names are not hardwired into the library behavior. Another model could configure `viable` and `dividing` as source states and `apoptotic` as the target state.
+
+The behavior uses a continuous hazard rate. For a time interval `dt`, the transition probability is:
 
 ```text
 P(death during dt) = 1 - exp(-death_rate * dt)
@@ -109,11 +130,15 @@ This is intentionally a hazard rather than a probability per simulation step. A 
 
 ### Division
 
-The division behavior triggers when the cell reaches `division_volume`. It creates two daughter cells using declared rules for volume partitioning and placement.
+The division behavior is also a reusable contract. The example configures it with a `lifecycle` state condition and a volume threshold, but the contract does not assume that division requires an `alive` state or that volume is always the trigger quantity. Another model could trigger division from biomass, age, signal concentration, or a different permitted state.
+
+It creates two daughter cells using declared rules for state inheritance, quantity partitioning, identity, and placement. The example copies actor state by default, partitions volume equally and conservatively, regenerates daughter identities, and places the daughters adjacent without overlap.
+
+The neutral behavior describes conservation and partitioning of biological volume. The `cellular_potts_model` target profile separately maps that rule to Potts target-volume constraints and adjacent connected lattice regions.
 
 The prototype exposes these rules even though their final vocabulary is not yet settled. Division raises important questions about state inheritance, parameter inheritance, random variation, and collision handling.
 
-## 6. Parameters
+## 7. Parameters
 
 ```yaml
 parameters:
@@ -126,7 +151,7 @@ Parameters are named separately so behaviors can reference them and future exper
 
 The first prototype does not yet define uncertainty distributions, parameter sets, or calibration metadata in detail.
 
-## 7. Geometry
+## 8. Geometry
 
 The `geometry` section describes the physical domain independently of any simulation engine:
 
@@ -140,7 +165,9 @@ The domain is 100 µm by 100 µm by 10 µm. Periodic X/Y boundaries and a closed
 
 `actor_geometry` states that actors have continuous positions and should not overlap. This is a minimal geometric contract, not a complete mechanics model. Adhesion, force laws, contact area, and detailed mechanics belong in later prototypes.
 
-## 8. Initial conditions
+The `target_profiles.cellular_potts_model` section is a target-specific lowering profile. It supplies a lattice spacing and basic mechanics requirements for a cellular Potts model without making the biological model specific to CC3D or another particular framework.
+
+## 9. Initial conditions
 
 ```yaml
 initial_conditions:
@@ -156,9 +183,19 @@ The distinction is intentional:
 - `actors` defines what an endothelial cell is;
 - `initial_conditions` defines which cells exist in this experiment.
 
-## 9. Experiments and observables
+The prototype intentionally omits biological contact and adhesion interactions. The non-overlap rule is only a geometric placement constraint; it is not a tissue-mechanics or cell-contact model.
+
+## Reusable behavior library versus model description
+
+The files under `library/behaviors/` are reusable contracts. They describe mechanisms such as linear growth or stochastic state transitions independently of one specific simulation. The YAML model imports or references those contracts and supplies model-specific state names, parameters, and biological interpretation.
+
+For example, `death.stochastic` defines how a hazard-driven transition works. The lifecycle example chooses `alive` and `dead`; a different model may choose `viable`, `dividing`, and `apoptotic`. The model should record the exact library version used so that the complete model can be reproduced later.
+
+## 10. Experiments and observables
 
 The experiment describes a 48-hour observation with a one-minute integration step and a fixed random seed.
+
+Observables use structured aggregation objects rather than SQL-like expression strings. This makes the operation, population, field, filter, and units easier to validate and translate between engines.
 
 Observables include:
 
@@ -170,7 +207,7 @@ Observables include:
 
 Observables belong to the experiment because the same model may be studied with different measurements, sampling rates, interventions, or stopping conditions.
 
-## 10. What this prototype does not define yet
+## 11. What this prototype does not define yet
 
 This example deliberately leaves several matters open:
 
@@ -183,5 +220,7 @@ This example deliberately leaves several matters open:
 - engine-independent mechanics for preventing overlap;
 - backend capability reports;
 - uncertainty and parameter sweeps.
+
+The broader design will use three expressiveness levels: reusable declarative behavior contracts, restricted Python-like expressions and structured spatial queries, and typed custom extensions for mechanisms that cannot be conveniently expressed declaratively. Spatial predicates such as `touches` and custom extension interfaces are deferred from this first example and tracked in `docs/TODO.md`.
 
 These should be resolved incrementally rather than hidden inside this first example.

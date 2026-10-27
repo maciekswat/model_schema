@@ -11,10 +11,33 @@ model:
     Cells grow, divide after reaching a volume threshold, or die
     according to a stochastic hazard.
 
+imports:
+  behaviors:
+    - id: quantity.linear_change
+      version: 0.1.0
+    - id: death.stochastic
+      version: 0.1.0
+    - id: division.threshold
+      version: 0.1.0
+
+runtime:
+  time_step:
+    value: 1
+    unit: minute
+  duration:
+    value: 48
+    unit: hour
+  random_seed: 20261026
+
 actors:
   endothelial_cell:
     kind: cell
     type: endothelial
+    capabilities:
+      - has_volume
+      - has_quantity_state
+      - has_lifecycle_state
+      - can_divide
     description: >
       An endothelial cell used to demonstrate the first lifecycle
       behaviors of the universal biological model specification.
@@ -26,46 +49,93 @@ actors:
         unit: um
 
     states:
+      # anything that "belongs" to a cell and changes as a function  of time is a state
       lifecycle:
         type: enum
         values:
           - alive
           - dead
-        initial: alive
 
       volume:
         type: quantity
         unit: um^3
-        initial:
-          value: 523.6
-          unit: um^3
+
+      preferred_volume:
+        type: quantity
+        unit: um^3
 
     behaviors:
       - id: cell_growth
-        use: growth.linear
-        target: volume
-        rate:
-          value: 10
-          unit: um^3 / hour
+        # Qualified library identifier: quantity namespace, linear-change variant.
+        use: quantity.linear_change
+        activation:
+          when: lifecycle == "alive"
+        configuration:
+          target: preferred_volume
+          rate:
+            value: 10
+            unit: um^3 / hour
+
+      - id: dead_cell_shrinkage
+        # The same signed linear-change behavior handles shrinkage.
+        use: quantity.linear_change
+        activation:
+          when: lifecycle == "dead"
+        configuration:
+          target: preferred_volume
+          rate:
+            value: -100
+            unit: um^3 / hour
+          bounds:
+            lower:
+              value: 0
+              unit: um^3
 
       - id: stochastic_death
+        # Qualified library identifier: death namespace, stochastic variant.
         use: death.stochastic
-        when: lifecycle == "alive"
-        hazard:
-          value: 0.01
-          unit: 1 / hour
+        configuration:
+          transition:
+            state: lifecycle
+            from:
+              - alive
+            to: dead
+          hazard:
+            value: 0.01
+            unit: 1 / hour
 
       - id: threshold_division
+        # Qualified library identifier: division namespace, threshold variant.
         use: division.threshold
-        when: lifecycle == "alive" and volume >= division_volume
-        parameters:
-          division_volume:
-            ref: parameters.division_volume
-          partition_rule: equal_with_variation
-          partition_variation:
-            value: 0.05
-            unit: dimensionless
-          placement_rule: nearby_nonoverlapping
+        configuration:
+          trigger:
+            state:
+              name: lifecycle
+              values:
+                - alive
+            quantity:
+              state: preferred_volume
+              operator: greater_than_or_equal
+              threshold:
+                ref: parameters.division_volume
+          inheritance:
+            default: copy
+            exceptions:
+              volume: partition
+              preferred_volume: partition
+          partitioning:
+            volume:
+              rule: equal
+              conservation: exact
+            preferred_volume:
+              rule: equal
+              conservation: exact
+          identity:
+            parent: retain_as_one_daughter
+            daughter_ids: regenerate
+          placement:
+            relation: adjacent
+            collision_policy: prevent_overlap
 
 parameters:
   division_volume:
@@ -97,6 +167,30 @@ geometry:
     representation: continuous_position
     collision_policy: prevent_overlap
 
+target_profiles:
+  cellular_potts_model:
+    dimensionality: 3d
+    lattice_spacing:
+      value: 2
+      unit: um
+    cell_representation: lattice_cell
+    mechanics:
+      volume_constraint: required
+    division:
+      volume_mapping:
+        source: actor.state.preferred_volume
+        target_property: target_volume
+        rule: equal_partition
+      placement:
+        strategy: adjacent_connected_cells
+    notes:
+      - >
+        This profile describes a cellular-Potts-model lowering target,
+        not a specific simulation framework.
+      - >
+        The biological model uses continuous physical geometry; the target
+        profile supplies the discretization policy.
+
 initial_conditions:
   actors:
     - actor: endothelial_cell
@@ -107,6 +201,9 @@ initial_conditions:
       state:
         lifecycle: alive
         volume:
+          value: 523.6
+          unit: um^3
+        preferred_volume:
           value: 523.6
           unit: um^3
 
@@ -123,31 +220,55 @@ experiments:
       random_seed: 20261026
     observables:
       - id: living_cell_count
-        quantity: count(actors where lifecycle == "alive")
+        quantity:
+          aggregate: count
+          over: actors
+          where:
+            state:
+              lifecycle: alive
         sample_every:
           value: 10
           unit: minute
 
       - id: dead_cell_count
-        quantity: count(actors where lifecycle == "dead")
+        quantity:
+          aggregate: count
+          over: actors
+          where:
+            state:
+              lifecycle: dead
         sample_every:
           value: 10
           unit: minute
 
       - id: mean_living_cell_volume
-        quantity: mean(volume where lifecycle == "alive")
+        quantity:
+          aggregate: mean
+          field: volume
+          over: actors
+          where:
+            state:
+              lifecycle: alive
         sample_every:
           value: 10
           unit: minute
 
       - id: division_events
-        quantity: event_count(threshold_division)
+        quantity:
+          aggregate: event_count
+          event: threshold_division
         sample_every:
           value: 10
           unit: minute
 
       - id: death_events
-        quantity: event_count(stochastic_death)
+        quantity:
+          aggregate: event_count
+          event: stochastic_death
         sample_every:
           value: 10
           unit: minute
+
+# This prototype intentionally omits biological contact and adhesion
+# interactions. Non-overlap is only a geometric placement constraint.
+# Spatial predicates such as `touches` are reserved for a later iteration.

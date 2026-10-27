@@ -1,0 +1,61 @@
+# Behavior contract placeholder. This is documentation, not executable code.
+
+id: death.stochastic
+version: 0.1.0
+kind: state_transition
+status: draft-contract
+
+description: >
+  Applies a continuous-time stochastic hazard to a configurable source
+  state or set of source states and transitions the actor to a configurable
+  target state.
+
+intent:
+  natural_language: >
+    An actor may undergo a stochastic state transition, with likelihood
+    determined by a physical hazard rate. A model chooses the biological
+    meaning and names of the source and target states.
+
+inputs:
+  - name: source_state
+    source: actor.state
+    type: state_reference
+
+configuration:
+  transition:
+    state:
+      type: state_reference
+    from:
+      type: state_values
+    to:
+      type: state_value
+  hazard:
+    type: quantity
+    unit: 1 / hour
+
+preconditions:
+  - expression: source_state in configuration.transition.from
+
+transition:
+  from:
+    state: configuration.transition.state
+    values: configuration.transition.from
+  to:
+    state: configuration.transition.state
+    value: configuration.transition.to
+  probability:
+    expression: 1 - exp(-hazard * dt)
+
+requirements:
+  actor_capabilities:
+    - has_lifecycle_state
+  required_states:
+    - role: transition_state
+      type: enum
+
+scheduling:
+  phase: stochastic_transition
+
+implementation:
+  status: not_defined
+  note: The continuous-time hazard must be converted for each backend timestep.

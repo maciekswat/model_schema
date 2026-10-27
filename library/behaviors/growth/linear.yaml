@@ -1,0 +1,19 @@
+# Behavior contract placeholder. This is documentation, not executable code.
+
+id: growth.linear
+version: 0.1.0
+kind: growth
+status: semantic-alias
+
+alias_of: quantity.linear_change
+
+description: >
+  Semantic alias for a positive-rate quantity linear change.
+
+intent:
+  natural_language: >
+    The actor grows continuously by increasing a configured quantity.
+
+implementation:
+  status: inherited
+  note: Use quantity.linear_change for the complete contract.

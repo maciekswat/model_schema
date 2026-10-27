@@ -1,0 +1,71 @@
+# Reusable behavior contract placeholder. This is documentation, not executable code.
+
+id: quantity.linear_change
+version: 0.1.0
+kind: quantity_dynamics
+status: draft-contract
+
+description: >
+  Changes a configurable actor quantity at a constant signed rate,
+  optionally constrained by lower and upper bounds.
+
+intent:
+  natural_language: >
+    A quantity increases when the rate is positive and decreases when
+    the rate is negative.
+
+inputs:
+  - name: target_quantity
+    source: actor.state
+    type: quantity_reference
+
+activation:
+  optional: true
+  type: predicate
+  description: >
+    Optional condition controlling when the behavior is active for an actor.
+
+configuration:
+  target:
+    type: state_reference
+  rate:
+    type: quantity_per_time
+    unit: configurable
+  bounds:
+    lower:
+      type: quantity
+      unit: target_unit
+      optional: true
+    upper:
+      type: quantity
+      unit: target_unit
+      optional: true
+
+effects:
+  - target: configuration.target
+    law: d(target_quantity) / dt = rate
+
+semantics:
+  discrete_update:
+    equation: clamp(target_current + rate * dt, lower, upper)
+    method: exact_for_constant_rate
+  bounds:
+    omitted_lower: negative_infinity
+    omitted_upper: positive_infinity
+  sign:
+    positive_rate: increase
+    negative_rate: decrease
+
+requirements:
+  actor_capabilities:
+    - has_quantity_state
+  required_states:
+    - role: target_quantity
+      type: quantity
+
+scheduling:
+  phase: continuous_update
+
+implementation:
+  status: not_defined
+  note: A backend-specific realization will be designed later.

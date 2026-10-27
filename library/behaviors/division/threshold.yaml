@@ -1,0 +1,81 @@
+# Behavior contract placeholder. This is documentation, not executable code.
+
+id: division.threshold
+version: 0.1.0
+kind: division
+status: draft-contract
+
+description: >
+  Creates two daughter actors when a configurable actor quantity reaches
+  a configured threshold and any required source-state condition holds.
+
+intent:
+  natural_language: >
+    An actor divides after a selected quantity reaches a threshold while
+    the actor is in one of the model's permitted source states.
+
+inputs:
+  - name: trigger_quantity
+    source: actor.state
+    type: quantity_reference
+  - name: source_state
+    source: actor.state
+    type: state_reference
+
+configuration:
+  trigger:
+    state:
+      name:
+        type: state_reference
+      values:
+        type: state_values
+    quantity:
+      state:
+        type: state_reference
+      operator:
+        type: comparison_operator
+      threshold:
+        type: quantity
+  inheritance:
+    type: inheritance_policy
+  partitioning:
+    type: partitioning_policy
+  identity:
+    type: identity_policy
+  placement:
+    type: placement_policy
+
+trigger:
+  state_condition:
+    state: configuration.trigger.state.name
+    values: configuration.trigger.state.values
+  quantity_condition:
+    operator: configuration.trigger.quantity.operator
+    quantity: configuration.trigger.quantity.state
+    threshold: configuration.trigger.quantity.threshold
+
+effects:
+  - event: divide
+    creates: 2
+    inheritance: configuration.inheritance
+    identity: configuration.identity
+    partitioning: configuration.partitioning
+    placement: configuration.placement
+
+requirements:
+  actor_capabilities:
+    - can_divide
+  required_states:
+    - role: source_state
+      type: enum
+    - role: trigger_quantity
+      type: quantity
+
+scheduling:
+  phase: discrete_event
+
+implementation:
+  status: not_defined
+  note: >
+    A cellular-Potts target may lower the conserved daughter volumes to
+    target-volume constraints and create adjacent connected lattice regions.
