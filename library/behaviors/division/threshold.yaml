@@ -45,14 +45,20 @@ configuration:
   placement:
     type: placement_policy
 
+bindings:
+  source_state: actor.state[configuration.trigger.state.name]
+  source_values: configuration.trigger.state.values
+  trigger_quantity: actor.state[configuration.trigger.quantity.state]
+  threshold: configuration.trigger.quantity.threshold
+
 trigger:
   state_condition:
-    state: configuration.trigger.state.name
-    values: configuration.trigger.state.values
+    state: source_state
+    values: source_values
   quantity_condition:
     operator: configuration.trigger.quantity.operator
-    quantity: configuration.trigger.quantity.state
-    threshold: configuration.trigger.quantity.threshold
+    quantity: trigger_quantity
+    threshold: threshold
 
 effects:
   - event: divide

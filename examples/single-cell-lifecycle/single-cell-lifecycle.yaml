@@ -12,20 +12,24 @@ model:
     according to a stochastic hazard.
 
 imports:
+  resolution: repository_relative
   behaviors:
     - id: quantity.linear_change
       version: 0.1.0
+      source: library/behaviors/quantity/linear_change.yaml
     - id: death.stochastic
       version: 0.1.0
+      source: library/behaviors/death/stochastic.yaml
     - id: division.threshold
       version: 0.1.0
+      source: library/behaviors/division/threshold.yaml
 
 runtime:
   time_step:
     value: 1
     unit: minute
   duration:
-    value: 48
+    value: 72
     unit: hour
   random_seed: 20261026
 
@@ -176,6 +180,11 @@ target_profiles:
     cell_representation: lattice_cell
     mechanics:
       volume_constraint: required
+    state_mapping:
+      volume:
+        source: engine.cell.volume
+      preferred_volume:
+        target: engine.cell.target_volume
     division:
       volume_mapping:
         source: actor.state.preferred_volume
@@ -211,7 +220,7 @@ experiments:
   - id: baseline_lifecycle
     description: Observe growth, division, and death over two days.
     duration:
-      value: 48
+      value: 72
       unit: hour
     integration:
       time_step:

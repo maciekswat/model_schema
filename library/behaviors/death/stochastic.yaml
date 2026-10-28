@@ -33,8 +33,14 @@ configuration:
     type: quantity
     unit: 1 / hour
 
+bindings:
+  transition_state: actor.state[configuration.transition.state]
+  source_values: configuration.transition.from
+  target_value: configuration.transition.to
+  hazard: configuration.hazard
+
 preconditions:
-  - expression: source_state in configuration.transition.from
+  - expression: transition_state in source_values
 
 transition:
   from:

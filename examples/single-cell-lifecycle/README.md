@@ -29,6 +29,8 @@ The `model` section identifies the model and records its maturity. The `status` 
 
 The `imports` section pins the reusable behavior contracts used by this model. The version is part of the model's reproducibility information.
 
+The repository-relative `source` paths make the current prototype resolvable without requiring a package registry. A future distribution format can replace these paths with package or URI references.
+
 The `runtime` section contains execution settings that are needed even when no experiment definition is present. The timestep and random seed are not biological mechanisms, but they affect numerical and stochastic realization.
 
 ## 3. Actors
@@ -167,6 +169,8 @@ The domain is 100 µm by 100 µm by 10 µm. Periodic X/Y boundaries and a closed
 
 The `target_profiles.cellular_potts_model` section is a target-specific lowering profile. It supplies a lattice spacing and basic mechanics requirements for a cellular Potts model without making the biological model specific to CC3D or another particular framework.
 
+The target profile also distinguishes actual `volume` from mechanical `preferred_volume`: the engine reports realized cell volume back to `volume`, while `preferred_volume` is lowered to the engine's target-volume property.
+
 ## 9. Initial conditions
 
 ```yaml
@@ -193,7 +197,7 @@ For example, `death.stochastic` defines how a hazard-driven transition works. Th
 
 ## 10. Experiments and observables
 
-The experiment describes a 48-hour observation with a one-minute integration step and a fixed random seed.
+The experiment describes a 72-hour observation with a one-minute integration step and a fixed random seed. The longer illustrative duration allows the preferred volume to cross the division threshold under the configured growth rate.
 
 Observables use structured aggregation objects rather than SQL-like expression strings. This makes the operation, population, field, filter, and units easier to validate and translate between engines.
 

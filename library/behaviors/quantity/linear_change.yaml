@@ -25,6 +25,10 @@ activation:
   description: >
     Optional condition controlling when the behavior is active for an actor.
 
+bindings:
+  target_quantity: actor.state[configuration.target]
+  rate: configuration.rate
+
 configuration:
   target:
     type: state_reference
@@ -42,7 +46,7 @@ configuration:
       optional: true
 
 effects:
-  - target: configuration.target
+  - target: target_quantity
     law: d(target_quantity) / dt = rate
 
 semantics:
